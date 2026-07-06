@@ -1,0 +1,17 @@
+{
+  "name": "notebooklm-connector",
+  "version": "0.1.0",
+  "description": "Relays Claude.ai chat responses into NotebookLM using two persistent, already-logged-in Chrome profiles.",
+  "main": "connector.js",
+  "bin": {
+    "notebooklm-connector": "./connector.js"
+  },
+  "scripts": {
+    "start": "node connector.js"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.5",
+    "playwright": "^1.47.0"
+  },
+  "license": "MIT"
+}
