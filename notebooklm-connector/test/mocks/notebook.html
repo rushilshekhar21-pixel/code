@@ -1,0 +1,66 @@
+<!doctype html>
+<title>Mock notebook</title>
+<!-- Imitates a NotebookLM (Gemini Notebook) notebook as publicly described in
+     Oct-Dec 2026. Reports what it receives to POST /received.
+     ?refuse  ignores the send button -->
+<!-- A decoy: the page has other text boxes before the chat box. -->
+<textarea aria-label="Search sources"></textarea>
+<div id="feed"></div>
+<textarea class="query-box-input" aria-label="Query box"></textarea>
+<nb-icon-button class="submit-button"><button disabled>Submit</button></nb-icon-button>
+<script>
+  const options = new URLSearchParams(location.search);
+  const feed = document.querySelector("#feed");
+  const input = document.querySelector(".query-box-input");
+  const button = document.querySelector(".submit-button button");
+  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const report = (event) => fetch("/received", { method: "POST", body: JSON.stringify(event) });
+  const actions = '<div class="message-actions"><button>Copy</button></div>';
+  let answering = false;
+  let turn = 0;
+
+  const add = (side, html) => {
+    const message = document.createElement("div");
+    message.className = `${side}-user-container`;
+    message.innerHTML = html;
+    feed.append(message);
+    return message;
+  };
+
+  // The saved chat loads after the chat box does.
+  setTimeout(() => {
+    add("from", '<div class="message-text-content">Old question</div>');
+    add("to", `<div class="message-text-content">Old answer</div>${actions}`);
+  }, 150);
+
+  input.addEventListener("input", () => {
+    if (!answering) button.disabled = !input.value.trim();
+  });
+
+  button.addEventListener("click", async () => {
+    if (options.has("refuse")) return;
+    if (answering) return report({ type: "stopped" });
+    const text = input.value;
+    report({ type: "message", text });
+    input.value = "";
+    answering = true;
+    button.textContent = "Stop";
+    turn += 1;
+
+    add("from", '<div class="message-text-content"></div>').firstChild.textContent = text;
+    await wait(100);
+    const answer = add(
+      "to",
+      '<div class="message-text-content"><thinking-chain-view>Thoughts</thinking-chain-view><p></p></div>'
+    );
+    await wait(400);
+    answer.querySelector("p").textContent = `Partial`;
+    await wait(400);
+    answer.querySelector("p").textContent = `Notebook answer ${turn}`;
+    answer.insertAdjacentHTML("beforeend", actions);
+    answering = false;
+    button.textContent = "Submit";
+    button.disabled = true;
+    report({ type: "answered" });
+  });
+</script>

@@ -6,20 +6,19 @@ two real, already-logged-in Chrome profiles with Playwright. Built after
 available in Claude Code's web/remote environment — this is a standalone
 replacement, not that plugin's source.
 
-## Why two profiles
-
-Claude and NotebookLM (Google) sessions can't share one Chrome profile
-cleanly, so the script launches two persistent contexts, each pointed at a
-profile directory where you're already signed in.
+Google renamed NotebookLM to Gemini Notebook in July 2026 and moved it to
+notebook.google.com. This README keeps the old name.
 
 ## Setup
 
+You need Node 22 or later and Google Chrome.
+
 1. `npm install` (from this directory).
-2. Sign into claude.ai in one Chrome profile and notebooklm.google.com in
-   another, using regular Chrome (not the automated run) at least once so
-   the login persists.
-3. `cp .env.example .env` and fill in the two profile directory paths and,
-   optionally, `CHROME_CHANNEL` / `HEADLESS`.
+2. `cp .env.example .env` and fill in two new, separate profile folders and
+   the address of the notebook that should receive Claude's replies.
+3. `npm run login`. It opens an ordinary Chrome window for each site in turn.
+   Sign in, then quit that Chrome before the next one opens (on a Mac use
+   Cmd+Q, because closing the window leaves Chrome running).
 4. Run it:
    ```
    node connector.js "Summarize the attached paper in three bullet points"
@@ -29,37 +28,38 @@ profile directory where you're already signed in.
    cat prompts.txt | node connector.js
    ```
 
+For each prompt it waits for Claude's finished reply, submits that reply in
+the notebook's chat, waits for the notebook's answer and prints it. All
+prompts in one run go to the same Claude chat. If anything fails, the run
+stops with an error and exit code 1. The reply is passed on as plain text, so
+bold, links and list numbering are lost.
+
+## Why separate profiles
+
+Chrome 136 and later [do not let scripts drive your everyday Chrome
+folder](https://developer.chrome.com/blog/remote-debugging-port), so the
+script keeps its own. It uses one per site so that the two sign-ins stay
+apart. Treat these folders like passwords: anyone who copies them may get
+into your accounts.
+
 ## Before you rely on this
 
-- **Selectors will drift.** `config.js` holds every CSS selector used to
-  find Claude's input box, its send button, its message bubbles, and
-  NotebookLM's chat box. Neither site publishes a stable DOM contract, so
-  when the script stops finding an element, open DevTools on the live page
-  and update the selector there — that's the only place it should need to
-  change.
-- **This hasn't been run against the live sites.** It was written from the
-  reference snippet plus general Playwright practice, not verified against
-  claude.ai/NotebookLM's current markup (that requires an authenticated
-  session this environment doesn't have). Treat the first run as a smoke
-  test, watch the browser windows, and expect to tweak `config.js`.
-- **Automating either site's web UI may run against its terms of service.**
-  This is meant for light, personal, interactive use — not for scraping at
-  volume or running unattended on a schedule.
-- If you want something sturdier long-term, Anthropic's API
-  (`api.anthropic.com`) is a supported, stable way to get Claude responses
-  programmatically; there's currently no equivalent public API for
-  NotebookLM, which is why this drives its web UI instead.
+- **Anthropic's terms restrict this.** Its [consumer
+  terms](https://www.anthropic.com/legal/consumer-terms) (section 3) do not
+  allow access to its services by bots or scripts except with an Anthropic
+  API key or where Anthropic explicitly permits it. Running this against
+  claude.ai may put your account at risk. Getting the reply from the Claude
+  API instead would avoid that. Check Google's terms for the notebook side.
+- **This hasn't been run against the live sites.** The tests use local pages
+  that imitate both sites, built from public descriptions of their markup
+  from October to December 2026. Watch the windows on your first run.
+- **Selectors will drift.** `config.js` holds every CSS selector. When the
+  script stops finding an element, open DevTools on the live page and update
+  the selector there.
 
-## What changed from the original snippet
+## Tests
 
-- Profile paths and the Chrome channel come from `.env`, not hardcoded
-  Windows paths.
-- Claude's reply is captured by polling the last message element until its
-  text stops changing (a real "response finished" signal), rather than
-  reading `.textContent()` once immediately after page load.
-- The generic `.your-selector` / `textarea` placeholders are replaced with
-  best-guess real selectors, isolated in `config.js` for easy updates, and
-  NotebookLM's send button is actually clicked (the original never
-  submitted the pasted text).
-- Supports one prompt via CLI arg or many prompts piped over stdin, rather
-  than a single hardcoded exchange.
+`npm test` runs the script against the mock pages in `test/mocks` in a hidden
+Chrome. It needs no sign-in and never contacts either site. To use
+Playwright's own Chromium instead of Chrome, run `npx playwright install
+chromium` and set `TEST_CHROME_CHANNEL=chromium`.
