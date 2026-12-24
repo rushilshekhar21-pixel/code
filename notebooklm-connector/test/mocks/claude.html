@@ -1,0 +1,63 @@
+<!doctype html>
+<title>Mock Claude</title>
+<!-- Imitates claude.ai's markup as publicly described in Oct-Dec 2026.
+     ?stall      never finishes the reply
+     ?signedout  shows a sign-in form instead of the chat box -->
+<div id="feed"></div>
+<div id="composer">
+  <div class="ProseMirror" data-testid="chat-input" contenteditable="true" style="min-height: 2em"></div>
+  <span id="buttons"></span>
+</div>
+<script>
+  const options = new URLSearchParams(location.search);
+  const feed = document.querySelector("#feed");
+  const input = document.querySelector("[data-testid=chat-input]");
+  const buttons = document.querySelector("#buttons");
+  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  let turn = 0;
+
+  if (options.has("signedout")) document.querySelector("#composer").innerHTML = '<input type="email">';
+
+  // The send button only exists while there is text to send.
+  input.addEventListener("input", () => {
+    buttons.innerHTML = input.textContent.trim() ? '<button aria-label="Send message">Send</button>' : "";
+  });
+
+  buttons.addEventListener("click", async (event) => {
+    if (event.target.getAttribute("aria-label") !== "Send message") return;
+    const prompt = input.innerText.trim();
+    input.textContent = "";
+    buttons.innerHTML = '<button aria-label="Stop response">Stop</button>';
+    turn += 1;
+
+    // Slow enough that the previous reply is still the last thing on the page
+    // for longer than the "text stopped changing" window.
+    await wait(300);
+    const user = document.createElement("div");
+    user.dataset.testid = "user-message";
+    user.textContent = prompt;
+    feed.append(user);
+    await wait(400);
+
+    const reply = document.createElement("div");
+    reply.dataset.testid = "assistant-message";
+    reply.dataset.isStreaming = "true";
+    reply.innerHTML =
+      '<h2 class="sr-only">Claude responded:</h2><div data-cds="TurnStatus">Thought for 4s</div>' +
+      '<div class="standard-markdown"></div>';
+    feed.append(reply);
+    await wait(300);
+
+    const body = reply.querySelector(".standard-markdown");
+    body.innerHTML = `<p>Reply ${turn} to: ${prompt}</p>`;
+    if (options.has("stall")) return;
+    // A pause mid-reply, longer than the "text stopped changing" window.
+    await wait(400);
+    body.insertAdjacentHTML("beforeend", "<ul><li>first point</li><li>last point</li></ul>");
+    await wait(50);
+
+    reply.dataset.isStreaming = "false";
+    reply.insertAdjacentHTML("beforeend", '<div data-testid="message-actions"><button>Copy</button></div>');
+    buttons.innerHTML = "";
+  });
+</script>

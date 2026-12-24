@@ -7,11 +7,16 @@
     "notebooklm-connector": "./connector.js"
   },
   "scripts": {
-    "start": "node connector.js"
+    "start": "node connector.js",
+    "login": "node connector.js --login",
+    "test": "node --test test/*.test.js"
   },
   "dependencies": {
     "dotenv": "^16.4.5",
     "playwright": "^1.47.0"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  }
 }
